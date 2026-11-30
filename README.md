@@ -2,6 +2,22 @@
 
 ASHA Awaaz is an offline-first hackathon prototype for ASHA workers to record a patient's visit by voice or text, review the extracted details, apply transparent triage rules, and track follow-ups. It is a paperwork and triage aid, **not a diagnostic or treatment tool**.
 
+
+ASHA Awaaz (आशा आवाज़)
+
+<p align="center">
+  <a href="https://asha-dhadkan.onrender.com">
+    <img src="https://img.shields.io/badge/🚀_Live_Demo-Visit_App-16A34A?style=for-the-badge" alt="Live Demo">
+  </a>
+  <a href="https://youtu.be/RYdZ3pwIXCY">
+    <img src="https://img.shields.io/badge/▶_YouTube-Watch_Demo-FF0000?style=for-the-badge" alt="YouTube Demo">
+  </a>
+  <a href="https://github.com/07rathore/ASHA-Dhadkan">
+    <img src="https://img.shields.io/badge/GitHub-Source_Code-181717?style=for-the-badge&logo=github" alt="GitHub">
+  </a>
+</p>
+
+
 ## Problem and solution
 
 Community health workers may need to record visits with limited connectivity and limited time for typing. ASHA Awaaz keeps the existing voice-first flow, provides a text fallback, saves records locally, and synchronizes them to an Express/SQLite service when a connection is available. PHC staff can review weekly activity and receive live alerts for newly synchronized high-risk records.
@@ -61,12 +77,6 @@ npm run seed
 4. Open `/dashboard.html`, enter `PHC_PIN`, and view the weekly report. Submit a new high-risk record from the ASHA app to see the alert appear on the already-open dashboard.
 5. To reset the backend demo data, stop the app and remove/recreate the database volume only if you intend to erase all saved records.
 
-### Screenshot placeholders
-
-Add screenshots from the running demo before submission:
-
-- ASHA capture and review: `docs/screenshots/asha-app.png`
-- PHC weekly dashboard and live alert: `docs/screenshots/phc-dashboard.png`
 
 ## Features: real vs. simulated
 
