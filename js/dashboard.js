@@ -15,6 +15,7 @@
     pinForm: document.getElementById('pin-form'),
     pinInput: document.getElementById('pin-input'),
     pinError: document.getElementById('pin-error'),
+    dashboardError: document.getElementById('dashboard-error'),
     dashboardSection: document.getElementById('dashboard-section'),
     btnLogout: document.getElementById('btn-logout'),
     sseStatus: document.getElementById('sse-status'),
@@ -149,98 +150,110 @@
   }
 
   async function loadSummary() {
-    const resp = await fetch('/api/dashboard/summary?days=7', {
-      headers: { 'x-phc-pin': currentPin }
-    });
-    if (resp.status === 401) {
-      logout();
-      return;
-    }
-    if (!resp.ok) return;
-    const data = await resp.json();
+    try {
+      const resp = await fetch('/api/dashboard/summary?days=7', {
+        headers: { 'x-phc-pin': currentPin }
+      });
+      if (resp.status === 401) {
+        logout();
+        return;
+      }
+      if (!resp.ok) throw new Error(`Dashboard request failed (${resp.status})`);
+      const data = await resp.json();
+      el.dashboardError.hidden = true;
 
-    el.kpiTotal.textContent = String(data.totalVisited || 0);
-    el.kpiHigh.textContent = String(data.byRisk?.high || 0);
-    el.kpiOverdue.textContent = String((data.overdueFollowups || []).length);
-    el.kpiToday.textContent = String(data.todayFollowupsCount || 0);
+      el.kpiTotal.textContent = String(data.totalVisited || 0);
+      el.kpiHigh.textContent = String(data.byRisk?.high || 0);
+      el.kpiOverdue.textContent = String((data.overdueFollowups || []).length);
+      el.kpiToday.textContent = String(data.todayFollowupsCount || 0);
 
-    // High risk list
-    el.highRiskList.replaceChildren();
-    const hrList = data.highRiskList || [];
-    el.highRiskEmpty.hidden = hrList.length > 0;
-    for (const r of hrList) {
-      el.highRiskList.appendChild(createHighRiskItem(r, false));
-    }
+      // High risk list
+      el.highRiskList.replaceChildren();
+      const hrList = data.highRiskList || [];
+      el.highRiskEmpty.hidden = hrList.length > 0;
+      for (const r of hrList) {
+        el.highRiskList.appendChild(createHighRiskItem(r, false));
+      }
 
-    // Donut chart
-    renderDonut(data.byRisk || {});
+      // Donut chart
+      renderDonut(data.byRisk || {});
 
-    // Top symptoms
-    el.topSymptomsList.replaceChildren();
-    const topSyms = data.topSymptoms || [];
-    const maxSym = topSyms.length > 0 ? topSyms[0].count : 1;
-    for (const s of topSyms.slice(0, 6)) {
-      const wrap = document.createElement('div');
-      wrap.className = 'sym-bar-row';
-      const head = document.createElement('div');
-      head.className = 'sym-bar-head';
-      const lbl = document.createElement('span');
-      lbl.textContent = symptomLabel(s.symptom);
-      const cnt = document.createElement('span');
-      cnt.textContent = String(s.count);
-      head.append(lbl, cnt);
-      const track = document.createElement('div');
-      track.className = 'sym-bar-track';
-      const fill = document.createElement('div');
-      fill.className = 'sym-bar-fill';
-      fill.style.width = `${Math.round((s.count / maxSym) * 100)}%`;
-      track.appendChild(fill);
-      wrap.append(head, track);
-      el.topSymptomsList.appendChild(wrap);
-    }
+      // Top symptoms
+      el.topSymptomsList.replaceChildren();
+      const topSyms = data.topSymptoms || [];
+      const maxSym = topSyms.length > 0 ? topSyms[0].count : 1;
+      for (const s of topSyms.slice(0, 6)) {
+        const wrap = document.createElement('div');
+        wrap.className = 'sym-bar-row';
+        const head = document.createElement('div');
+        head.className = 'sym-bar-head';
+        const lbl = document.createElement('span');
+        lbl.textContent = symptomLabel(s.symptom);
+        const cnt = document.createElement('span');
+        cnt.textContent = String(s.count);
+        head.append(lbl, cnt);
+        const track = document.createElement('div');
+        track.className = 'sym-bar-track';
+        const fill = document.createElement('div');
+        fill.className = 'sym-bar-fill';
+        fill.style.width = `${Math.round((s.count / maxSym) * 100)}%`;
+        track.appendChild(fill);
+        wrap.append(head, track);
+        el.topSymptomsList.appendChild(wrap);
+      }
 
-    // Overdue followups
-    el.overdueTbody.replaceChildren();
-    const overdue = data.overdueFollowups || [];
-    el.overdueEmpty.hidden = overdue.length > 0;
-    for (const f of overdue) {
-      const tr = document.createElement('tr');
-      const tdName = document.createElement('td');
-      tdName.textContent = `${f.name} (${f.age ?? '?'})`;
-      const tdBp = document.createElement('td');
-      tdBp.textContent = f.systolic ? `${f.systolic}/${f.diastolic}` : '-';
-      const tdDate = document.createElement('td');
-      tdDate.textContent = formatDate(f.nextVisitDate);
-      const tdAsha = document.createElement('td');
-      tdAsha.textContent = `${f.ashaName || '-'} (${f.village || '-'})`;
-      const tdAct = document.createElement('td');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn-small';
-      btn.textContent = '✔ पूरा';
-      btn.addEventListener('click', async () => {
-        await fetch(`/api/records/${encodeURIComponent(f.id)}/followup`, {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json', 'x-phc-pin': currentPin },
-          body: JSON.stringify({ followupDone: true })
+      // Overdue followups
+      el.overdueTbody.replaceChildren();
+      const overdue = data.overdueFollowups || [];
+      el.overdueEmpty.hidden = overdue.length > 0;
+      for (const f of overdue) {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = `${f.name} (${f.age ?? '?'})`;
+        const tdBp = document.createElement('td');
+        tdBp.textContent = f.systolic ? `${f.systolic}/${f.diastolic}` : '-';
+        const tdDate = document.createElement('td');
+        tdDate.textContent = formatDate(f.nextVisitDate);
+        const tdAsha = document.createElement('td');
+        tdAsha.textContent = `${f.ashaName || '-'} (${f.village || '-'})`;
+        const tdAct = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-small';
+        btn.textContent = '✔ पूरा';
+        btn.addEventListener('click', async () => {
+          try {
+            const response = await fetch(`/api/records/${encodeURIComponent(f.id)}/followup`, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json', 'x-phc-pin': currentPin },
+              body: JSON.stringify({ followupDone: true })
+            });
+            if (!response.ok) throw new Error(`Follow-up update failed (${response.status})`);
+            await loadSummary();
+          } catch (err) {
+            el.dashboardError.textContent = `फॉलो-अप अपडेट नहीं हुआ: ${err.message}`;
+            el.dashboardError.hidden = false;
+          }
         });
-        loadSummary();
-      });
-      tdAct.appendChild(btn);
-      tr.append(tdName, tdBp, tdDate, tdAsha, tdAct);
-      el.overdueTbody.appendChild(tr);
-    }
+        tdAct.appendChild(btn);
+        tr.append(tdName, tdBp, tdDate, tdAsha, tdAct);
+        el.overdueTbody.appendChild(tr);
+      }
 
-    // Per-ASHA table
-    el.ashaTbody.replaceChildren();
-    for (const a of data.perAsha || []) {
-      const tr = document.createElement('tr');
-      [a.ashaName, a.village, a.total, a.high, a.medium, a.low].forEach((val) => {
-        const td = document.createElement('td');
-        td.textContent = String(val);
-        tr.appendChild(td);
-      });
-      el.ashaTbody.appendChild(tr);
+      // Per-ASHA table
+      el.ashaTbody.replaceChildren();
+      for (const a of data.perAsha || []) {
+        const tr = document.createElement('tr');
+        [a.ashaName, a.village, a.total, a.high, a.medium, a.low].forEach((val) => {
+          const td = document.createElement('td');
+          td.textContent = String(val);
+          tr.appendChild(td);
+        });
+        el.ashaTbody.appendChild(tr);
+      }
+    } catch (err) {
+      el.dashboardError.textContent = `डैशबोर्ड डेटा नहीं मिल सका: ${err.message}`;
+      el.dashboardError.hidden = false;
     }
   }
 
@@ -249,7 +262,7 @@
       eventSource.close();
       eventSource = null;
     }
-    eventSource = new EventSource(`/api/stream?pin=${encodeURIComponent(currentPin)}`);
+    eventSource = new EventSource('/api/stream');
     eventSource.addEventListener('connected', () => {
       el.sseStatus.classList.remove('disconnected');
       el.sseStatusText.textContent = 'लाइव जुड़ा है (SSE)';
@@ -287,6 +300,7 @@
   }
 
   function logout() {
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     currentPin = '';
     if (eventSource) {
       eventSource.close();
@@ -306,17 +320,24 @@
     e.preventDefault();
     const pin = el.pinInput.value.trim();
     el.pinError.hidden = true;
-    const resp = await fetch('/api/auth/verify', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ pin })
-    });
-    if (!resp.ok) {
-      el.pinError.textContent = 'गलत PIN, फिर कोशिश करें (Demo PIN: 1234)';
+    try {
+      const resp = await fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      if (!resp.ok) {
+        el.pinError.textContent = resp.status === 401
+          ? 'गलत PIN, फिर कोशिश करें'
+          : `लॉगिन नहीं हो सका (HTTP ${resp.status})`;
+        el.pinError.hidden = false;
+        return;
+      }
+      showDashboard(pin);
+    } catch (_err) {
+      el.pinError.textContent = 'सर्वर से संपर्क नहीं हो सका। इंटरनेट जाँचें।';
       el.pinError.hidden = false;
-      return;
     }
-    showDashboard(pin);
   });
 
   el.btnLogout.addEventListener('click', logout);

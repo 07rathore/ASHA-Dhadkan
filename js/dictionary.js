@@ -203,6 +203,71 @@
       ]
     },
     {
+      id: 'newborn',
+      labelHi: 'नवजात शिशु',
+      labelEn: 'Newborn',
+      isRedFlag: false,
+      patterns: [
+        'newborn', 'new born', 'navajat', 'navajaat', 'naya janma',
+        'नवजात', 'नवजात शिशु', 'नया जन्मा बच्चा', 'नवजात बच्चा'
+      ]
+    },
+    {
+      id: 'fever',
+      labelHi: 'बुखार',
+      labelEn: 'Fever',
+      isRedFlag: false,
+      patterns: [
+        'fever', 'bukhar', 'bukhār', 'jwar', 'ज्वर', 'बुखार', 'बुख़ार', 'ताप'
+      ]
+    },
+    {
+      id: 'not_feeding',
+      labelHi: 'दूध / खाना नहीं पी रहा',
+      labelEn: 'Not feeding',
+      isRedFlag: false,
+      patterns: [
+        'not feeding', 'not taking feed', 'not drinking milk',
+        'doodh nahi pee', 'dudh nahi pee', 'doodh na piye', 'dudh na piye',
+        'doodh nahi pita', 'dudh nahi pita', 'feed nahi le',
+        'दूध नहीं पी रहा', 'दूध नहीं पी रही', 'दूध नहीं पीता',
+        'दूध नहीं पीती', 'दूध नहीं पीना', 'दूध नहीं पी पा रहा',
+        'स्तनपान नहीं कर रहा', 'स्तनपान नहीं कर रही', 'दूध नहीं पी रहा है'
+      ]
+    },
+    {
+      id: 'bleeding',
+      labelHi: 'खून बहना',
+      labelEn: 'Bleeding',
+      isRedFlag: true,
+      patterns: [
+        'bleeding', 'bleed ho', 'khoon aa raha', 'khun aa raha',
+        'khoon beh', 'khun beh', 'blood loss',
+        'खून बहना', 'खून बह रहा', 'खून आ रहा', 'खून आ रही',
+        'रक्तस्राव', 'रक्त बहना', 'खून निकल रहा'
+      ]
+    },
+    {
+      id: 'seizure',
+      labelHi: 'दौरा / झटका',
+      labelEn: 'Seizure or convulsion',
+      isRedFlag: true,
+      patterns: [
+        'seizure', 'convulsion', 'fits', 'fit aa', 'daura', 'dora', 'jhatka',
+        'दौरा', 'दौरे', 'झटका', 'आक्षेप', 'मिर्गी का दौरा'
+      ]
+    },
+    {
+      id: 'unconscious',
+      labelHi: 'बेहोशी',
+      labelEn: 'Unconscious',
+      isRedFlag: true,
+      patterns: [
+        'unconscious', 'behosh', 'hosh nahi', 'beshudh',
+        'बेहोश', 'होश नहीं', 'बेसुध', 'होश में नहीं'
+      ]
+    },
+    {
       id: 'pregnant',
       labelHi: 'गर्भवती (Pregnant)',
       labelEn: 'Pregnant',
@@ -210,9 +275,16 @@
       patterns: [
         'pregnant',
         'garbhvati',
+        'garbhavati',
+        'hamila',
+        'hamila hai',
+        'pregnancy',
         'pet se',
         'प्रेग्नेंट',
+        'गर्भ है',
         'गर्भवती',
+        'गर्भवती है',
+        'हमिला',
         'पेट से'
       ]
     }
@@ -439,8 +511,8 @@
         systolic: 142,
         diastolic: 92,
         symptoms: ['pregnant', 'dizziness'],
-        riskLevel: 'medium',
-        riskMessage: 'खतरा मध्यम है। 3 दिन में फिर जाँच करें।',
+        riskLevel: 'high',
+        riskMessage: 'खतरा ज़्यादा है। तुरंत PHC भेजें।',
         nextVisitDate: offsetDateISO(0), // Due today
         followupDone: false,
         synced: true,

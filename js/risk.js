@@ -41,10 +41,7 @@
 
   /**
    * Rule-based cardiovascular triage score.
-   * Factors:
-   * - BP at or above 140/90 raises risk (160/100+ is severe)
-   * - Age above 50 raises risk
-   * - Chest symptoms or breathlessness raise risk sharply
+   * Factors include BP, age, symptoms, pregnancy, newborn danger signs, and danger signs.
    */
   function evaluateRiskRuleBased(record) {
     const sys = Number(record.systolic) || 0;
@@ -58,6 +55,12 @@
     const hasChestSymptom = symptoms.includes('chest_pain');
     const hasBreathlessness = symptoms.includes('breathlessness');
     const hasRedFlagSymptom = hasChestSymptom || hasBreathlessness;
+    const pregnant = Boolean(record.pregnancy) || symptoms.includes('pregnant');
+    const newborn = Boolean(record.newborn) || symptoms.includes('newborn');
+    const pregnancyWithHighBP = pregnant && hasHighBP;
+    const newbornWithDangerSign =
+      newborn && (symptoms.includes('fever') || symptoms.includes('not_feeding'));
+    const hasDangerSign = symptoms.some((s) => ['bleeding', 'seizure', 'unconscious'].includes(s));
     const hasOtherRiskSymptoms = symptoms.some((s) =>
       ['dizziness', 'blurred_vision', 'swelling', 'pregnant', 'sugar'].includes(s)
     );
@@ -76,6 +79,9 @@
       hasChestSymptom || // any chest pain/heaviness is escalated (conservative triage)
       (hasChestSymptom && hasBreathlessness) ||
       (hasRedFlagSymptom && (hasHighBP || hasAgeOver50)) ||
+      pregnancyWithHighBP ||
+      newbornWithDangerSign ||
+      hasDangerSign ||
       score >= 5
     ) {
       riskLevel = 'high';

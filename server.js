@@ -92,6 +92,15 @@ function validateAndNormalizeRecord(raw) {
     return { error: `Record ${id}: systolic BP must be greater than diastolic BP` };
   }
 
+  let bloodSugar = null;
+  if (raw.bloodSugar !== null && raw.bloodSugar !== undefined && raw.bloodSugar !== '') {
+    const value = Number(raw.bloodSugar);
+    if (!Number.isInteger(value) || value < 20 || value > 2000) {
+      return { error: `Record ${id}: blood sugar must be an integer between 20 and 2000 mg/dL` };
+    }
+    bloodSugar = value;
+  }
+
   const symptoms = Array.isArray(raw.symptoms)
     ? raw.symptoms
         .map((s) => sanitizeString(String(s || ''), 40))
@@ -119,6 +128,7 @@ function validateAndNormalizeRecord(raw) {
     age,
     systolic,
     diastolic,
+    bloodSugar,
     symptoms,
     pregnancy,
     newborn,
@@ -147,6 +157,7 @@ function validateAndNormalizeRecord(raw) {
       age,
       systolic,
       diastolic,
+      bloodSugar,
       symptoms,
       nextVisitDate: nextVisitDate || riskResult.followUpDate,
       followupDone: Boolean(raw.followupDone),
@@ -193,8 +204,8 @@ async function parseWithClaudeOptional(transcript, ruleResult) {
   const systemPrompt = [
     'You extract structured rural Indian health-register fields from a short Hindi, Hinglish, Bhojpuri, or Maithili transcript.',
     'Return ONLY valid JSON with no markdown or commentary.',
-    'Schema: {"name": string|null, "age": number|null, "systolic": number|null, "diastolic": number|null, "symptoms": string[], "nextVisitDays": number|null, "nextVisitDate": "YYYY-MM-DD"|null, "pregnancy": boolean, "newborn": boolean}.',
-    'Allowed symptom IDs: chest_pain, breathlessness, dizziness, headache, blurred_vision, swelling, pregnant, newborn, sugar, bleeding, fever, not_feeding.',
+    'Schema: {"name": string|null, "age": number|null, "systolic": number|null, "diastolic": number|null, "bloodSugar": number|null, "symptoms": string[], "nextVisitDays": number|null, "nextVisitDate": "YYYY-MM-DD"|null, "pregnancy": boolean, "newborn": boolean}.',
+    'Allowed symptom IDs: chest_pain, breathlessness, dizziness, headache, blurred_vision, swelling, pregnant, newborn, sugar, bleeding, fever, not_feeding, seizure, unconscious.',
     'NEVER diagnose, NEVER name medicines, NEVER suggest doses, NEVER output risk levels.'
   ].join(' ');
 
@@ -251,6 +262,14 @@ async function parseWithClaudeOptional(transcript, ruleResult) {
       llm.diastolic <= 140
     ) {
       mergedRecord.diastolic = llm.diastolic;
+    }
+    if (
+      mergedRecord.bloodSugar === null &&
+      Number.isInteger(llm.bloodSugar) &&
+      llm.bloodSugar >= 20 &&
+      llm.bloodSugar <= 2000
+    ) {
+      mergedRecord.bloodSugar = llm.bloodSugar;
     }
 
     if (Array.isArray(llm.symptoms)) {
@@ -327,7 +346,19 @@ function createApp({ dbPath, seedIfEmpty = false } = {}) {
 
   function requirePhcPin(req, res, next) {
     const expectedPin = String(process.env.PHC_PIN || '1234');
-    const provided = String(req.headers['x-phc-pin'] || req.query.pin || '');
+    let streamPin = '';
+    if (req.path === '/api/stream' && req.headers.cookie) {
+      const cookie = req.headers.cookie.split(';').map((part) => part.trim())
+        .find((part) => part.startsWith('asha_phc_stream_pin='));
+      if (cookie) {
+        try {
+          streamPin = decodeURIComponent(cookie.slice('asha_phc_stream_pin='.length));
+        } catch (_err) {
+          streamPin = '';
+        }
+      }
+    }
+    const provided = String(req.headers['x-phc-pin'] || streamPin);
     if (provided !== expectedPin) {
       return res.status(401).json({ error: 'Unauthorized: invalid PHC PIN' });
     }
@@ -355,6 +386,18 @@ function createApp({ dbPath, seedIfEmpty = false } = {}) {
     if (pin !== expectedPin) {
       return res.status(401).json({ ok: false, error: 'गलत PIN (Invalid PIN)' });
     }
+    res.setHeader(
+      'Set-Cookie',
+      `asha_phc_stream_pin=${encodeURIComponent(pin)}; Path=/api/stream; HttpOnly; SameSite=Strict`
+    );
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/auth/logout', (_req, res) => {
+    res.setHeader(
+      'Set-Cookie',
+      'asha_phc_stream_pin=; Path=/api/stream; HttpOnly; SameSite=Strict; Max-Age=0'
+    );
     return res.json({ ok: true });
   });
 

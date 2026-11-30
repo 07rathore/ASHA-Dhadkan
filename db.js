@@ -33,6 +33,7 @@ function initDb(dbPath) {
       age INTEGER,
       systolic INTEGER,
       diastolic INTEGER,
+      bloodSugar INTEGER,
       symptoms TEXT NOT NULL DEFAULT '[]',
       nextVisitDate TEXT,
       followupDone INTEGER NOT NULL DEFAULT 0,
@@ -54,6 +55,11 @@ function initDb(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_records_followupDone ON records(followupDone);
   `);
 
+  const recordColumns = db.pragma('table_info(records)');
+  if (!recordColumns.some((column) => column.name === 'bloodSugar')) {
+    db.exec('ALTER TABLE records ADD COLUMN bloodSugar INTEGER');
+  }
+
   function deserializeRow(row) {
     if (!row) return null;
     let symptoms = [];
@@ -69,6 +75,7 @@ function initDb(dbPath) {
       age: row.age,
       systolic: row.systolic,
       diastolic: row.diastolic,
+      bloodSugar: row.bloodSugar ?? null,
       symptoms,
       nextVisitDate: row.nextVisitDate || null,
       followupDone: Boolean(row.followupDone),
@@ -88,11 +95,11 @@ function initDb(dbPath) {
   const checkExistsStmt = db.prepare('SELECT id FROM records WHERE id = ?');
   const insertStmt = db.prepare(`
     INSERT INTO records (
-      id, name, age, systolic, diastolic, symptoms, nextVisitDate,
+      id, name, age, systolic, diastolic, bloodSugar, symptoms, nextVisitDate,
       followupDone, ashaName, village, recordedAt, riskLevel, source,
       pregnancy, newborn, rawTranscript, createdAt, updatedAt
     ) VALUES (
-      @id, @name, @age, @systolic, @diastolic, @symptoms, @nextVisitDate,
+      @id, @name, @age, @systolic, @diastolic, @bloodSugar, @symptoms, @nextVisitDate,
       @followupDone, @ashaName, @village, @recordedAt, @riskLevel, @source,
       @pregnancy, @newborn, @rawTranscript, @createdAt, @updatedAt
     )
@@ -115,6 +122,7 @@ function initDb(dbPath) {
         age: r.age ?? null,
         systolic: r.systolic ?? null,
         diastolic: r.diastolic ?? null,
+        bloodSugar: r.bloodSugar ?? null,
         symptoms: JSON.stringify(Array.isArray(r.symptoms) ? r.symptoms : []),
         nextVisitDate: r.nextVisitDate || null,
         followupDone: r.followupDone ? 1 : 0,
@@ -194,8 +202,8 @@ function initDb(dbPath) {
     const today = getTodayISO(refDate);
 
     const windowRows = db
-      .prepare('SELECT * FROM records WHERE recordedAt >= ? ORDER BY recordedAt DESC')
-      .all(cutoffISO)
+      .prepare('SELECT * FROM records WHERE recordedAt >= ? AND recordedAt <= ? ORDER BY recordedAt DESC')
+      .all(cutoffISO, refDate.toISOString())
       .map(deserializeRow);
 
     const totalAllTime = db.prepare('SELECT COUNT(*) AS cnt FROM records').get().cnt;
@@ -232,8 +240,8 @@ function initDb(dbPath) {
     }
 
     const highRiskList = db
-      .prepare("SELECT * FROM records WHERE riskLevel = 'high' ORDER BY recordedAt DESC LIMIT 25")
-      .all()
+      .prepare("SELECT * FROM records WHERE riskLevel = 'high' AND recordedAt <= ? ORDER BY recordedAt DESC LIMIT 25")
+      .all(refDate.toISOString())
       .map(deserializeRow);
 
     const overdueFollowups = getFollowups('overdue', refDate);

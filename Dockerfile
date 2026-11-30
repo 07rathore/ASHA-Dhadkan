@@ -1,4 +1,4 @@
-FROM node:20-slim
+FROM node:22-slim
 
 # Install build tools only if better-sqlite3 needs to compile from source
 RUN apt-get update && apt-get install -y --no-install-recommends \

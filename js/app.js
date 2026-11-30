@@ -100,6 +100,7 @@
     inputAge: document.getElementById('input-age'),
     inputSys: document.getElementById('input-sys'),
     inputDia: document.getElementById('input-dia'),
+    inputBloodSugar: document.getElementById('input-blood-sugar'),
     inputNextVisit: document.getElementById('input-next-visit'),
     symptomsTags: document.getElementById('symptoms-tags'),
     symptomQuickGrid: document.getElementById('symptom-quick-grid'),
@@ -457,6 +458,7 @@
       age: parsed.record.age || '',
       systolic: parsed.record.systolic || '',
       diastolic: parsed.record.diastolic || '',
+      bloodSugar: parsed.record.bloodSugar || '',
       symptoms: parsed.record.symptoms || [],
       nextVisitDate: parsed.record.nextVisitDate || ''
     };
@@ -521,6 +523,7 @@
     el.inputAge.value = d.age !== '' && d.age !== null ? String(d.age) : '';
     el.inputSys.value = d.systolic !== '' && d.systolic !== null ? String(d.systolic) : '';
     el.inputDia.value = d.diastolic !== '' && d.diastolic !== null ? String(d.diastolic) : '';
+    el.inputBloodSugar.value = d.bloodSugar !== '' && d.bloodSugar !== null ? String(d.bloodSugar) : '';
     el.inputNextVisit.value = d.nextVisitDate || '';
 
     renderSymptomChips();
@@ -542,6 +545,10 @@
     const diaRaw = parser.toAsciiDigits(el.inputDia.value).trim();
     const diaNum = parseInt(diaRaw, 10);
     state.draft.diastolic = diaRaw && !Number.isNaN(diaNum) ? diaNum : '';
+
+    const sugarRaw = parser.toAsciiDigits(el.inputBloodSugar.value).trim();
+    const sugarNum = parseInt(sugarRaw, 10);
+    state.draft.bloodSugar = sugarRaw && !Number.isNaN(sugarNum) ? sugarNum : '';
 
     state.draft.nextVisitDate = el.inputNextVisit.value || '';
   }
@@ -597,6 +604,7 @@
       age: Number(state.draft.age) || null,
       systolic: Number(state.draft.systolic) || null,
       diastolic: Number(state.draft.diastolic) || null,
+      bloodSugar: Number(state.draft.bloodSugar) || null,
       symptoms: state.draft.symptoms
     });
     el.readbackSentence.textContent = readbackText;
@@ -743,6 +751,7 @@
     const ageNum = parseInt(d.age, 10);
     const sysNum = parseInt(d.systolic, 10);
     const diaNum = parseInt(d.diastolic, 10);
+    const sugarNum = d.bloodSugar === '' ? null : Number(d.bloodSugar);
 
     // Enforce bounds before saving
     if (!parser.isValidBP(sysNum, diaNum)) {
@@ -755,6 +764,11 @@
       state.invalidFields = ['age'];
       updateReadbackAndQuestion(true);
       el.inputAge.focus();
+      return;
+    }
+    if (sugarNum !== null && (!Number.isInteger(sugarNum) || sugarNum < 20 || sugarNum > 2000)) {
+      showReviewHint('ब्लड शुगर की संख्या 20 से 2000 mg/dL के बीच दर्ज करें।');
+      el.inputBloodSugar.focus();
       return;
     }
     if (!d.name) {
@@ -771,6 +785,7 @@
       age: ageNum,
       systolic: sysNum,
       diastolic: diaNum,
+      bloodSugar: sugarNum,
       symptoms: d.symptoms.slice(),
       nextVisitDate: d.nextVisitDate || '',
       pregnancy: d.symptoms.includes('pregnant'),
@@ -1163,7 +1178,7 @@
     }
 
     // Manual input edits in Review screen keep read-back live
-    [el.inputName, el.inputAge, el.inputSys, el.inputDia, el.inputNextVisit].forEach((inp) => {
+    [el.inputName, el.inputAge, el.inputSys, el.inputDia, el.inputBloodSugar, el.inputNextVisit].forEach((inp) => {
       inp.addEventListener('input', () => {
         syncDraftFromInputs();
         state.invalidFields = [];

@@ -238,6 +238,57 @@
     return { symptoms: found, matchedPhrases };
   }
 
+  function parseRelativeVisitDate(text, referenceDate = new Date()) {
+    const normalizedText = normalizeSpokenNumbers(text);
+    const rules = [
+      { pattern: /(?:^|[\s,;।.!?])(?:कल|kal)(?=$|[\s,;।.!?])/i, days: 1 },
+      { pattern: /(?:^|[\s,;।.!?])(?:परसों|परसो|parso)(?=$|[\s,;।.!?])/i, days: 2 },
+      {
+        pattern: /(?:^|[\s,;।.!?])(\d{1,2})\s*(?:दिन|दिनों|din|dino|days?)\s*(?:बाद|baad|later)?(?=$|[\s,;।.!?])/i,
+        daysMatch: true
+      },
+      {
+        pattern: /(?:^|[\s,;।.!?])(\d{1,2})\s*(?:हफ्ते?|हफ़्ते?|सप्ताह|hafte?|hafta|saptaah|saptah|weeks?)\s*(?:बाद|baad|later)?(?=$|[\s,;।.!?])/i,
+        weeksMatch: true
+      },
+      {
+        pattern: /(?:^|[\s,;।.!?])(?:अगले|अगला|agle|agla|next)\s+(सोमवार|सोमबार|मंगलवार|मंगलबार|बुधवार|बुध|गुरुवार|गुरूवार|बृहस्पतिवार|शुक्रवार|शनिवार|शनिचर|रविवार|इतवार|somv(?:aar|ar)|sombar|mangalv(?:aar|ar)|mangalbar|budhv(?:aar|ar)|budhvar|guruv(?:aar|ar)|guruvar|brihaspativ(?:aar|ar)|shukrav(?:aar|ar)|shaniv(?:aar|ar)|shanivar|raviv(?:aar|ar)|ravivar|itvaar|itvar)(?=$|[\s,;।.!?])/i,
+        weekdayMatch: true
+      }
+    ];
+
+    const weekdayIndexes = {
+      'सोमवार': 1, 'सोमबार': 1, 'somvaar': 1, 'somvar': 1, 'sombar': 1,
+      'मंगलवार': 2, 'मंगलबार': 2, 'mangalvaar': 2, 'mangalvar': 2, 'mangalbar': 2,
+      'बुधवार': 3, 'बुध': 3, 'budhvaar': 3, 'budhvar': 3,
+      'गुरुवार': 4, 'गुरूवार': 4, 'बृहस्पतिवार': 4, 'guruvaar': 4, 'guruvar': 4, 'brihaspativaar': 4, 'brihaspativar': 4,
+      'शुक्रवार': 5, 'shukravaar': 5, 'shukravar': 5,
+      'शनिवार': 6, 'शनिचर': 6, 'shanivaar': 6, 'shanivar': 6,
+      'रविवार': 0, 'इतवार': 0, 'ravivaar': 0, 'ravivar': 0, 'itvaar': 0, 'itvar': 0
+    };
+
+    for (const rule of rules) {
+      const match = normalizedText.match(rule.pattern);
+      if (!match) continue;
+
+      let days = rule.days || 0;
+      if (rule.daysMatch) days = Number(match[1]);
+      if (rule.weeksMatch) days = Number(match[1]) * 7;
+      if (rule.weekdayMatch) {
+        const target = weekdayIndexes[match[1].toLowerCase()];
+        days = (target - referenceDate.getDay() + 7) % 7 || 7;
+      }
+      if (!Number.isInteger(days) || days < 1 || days > 365) continue;
+
+      const date = new Date(referenceDate);
+      date.setDate(date.getDate() + days);
+      const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return { date: iso, matchedText: match[0] };
+    }
+
+    return null;
+  }
+
   /**
    * Title-case Latin words while leaving Devanagari intact.
    */
@@ -345,21 +396,32 @@
       }
     }
 
-    // 3. Extract optional Next Visit Date
+    // 3. Extract an optional relative next-visit date from Hindi/Hinglish speech.
     let nextVisitDate = '';
-    const daysLaterMatch = workingForName.match(/(\d{1,2})\s*(?:दिन|din|days?)\s*(?:बाद|baad|later)?/i);
-    if (daysLaterMatch) {
-      const d = parseInt(daysLaterMatch[1], 10);
-      if (d > 0 && d <= 90) {
-        nextVisitDate = dict.offsetDateISO(d);
+    const relativeDate = parseRelativeVisitDate(workingForName);
+    if (relativeDate) {
+      nextVisitDate = relativeDate.date;
+      workingForName = workingForName.replace(relativeDate.matchedText, ' ');
+    }
+
+    // 4. Extract a numeric blood sugar value when one is explicitly spoken.
+    let bloodSugar = null;
+    const sugarMatch = workingForName.match(
+      /(?:blood\s*)?sugar|शुगर|मधुमेह|खून\s*(?:की|का)?\s*शक्कर|रक्त\s*शर्करा/i
+    );
+    if (sugarMatch) {
+      const valueMatch = workingForName.slice(sugarMatch.index + sugarMatch[0].length)
+        .match(/^\s*(?:है|is|:)?\s*(\d{2,4})\s*(?:mg\s*\/?\s*dl|मि\.?\s*ग्रा\.?)?/i);
+      if (valueMatch) {
+        const value = Number(valueMatch[1]);
+        if (Number.isInteger(value) && value >= 20 && value <= 2000) {
+          bloodSugar = value;
+        }
+        workingForName = workingForName.replace(
+          workingForName.slice(sugarMatch.index, sugarMatch.index + sugarMatch[0].length + valueMatch[0].length),
+          ' '
+        );
       }
-      workingForName = workingForName.replace(daysLaterMatch[0], ' ');
-    } else if (/(?:^|\s)(?:कल|kal)(?:\s|$)/i.test(workingForName)) {
-      nextVisitDate = dict.offsetDateISO(1);
-      workingForName = workingForName.replace(/(?:^|\s)(?:कल|kal)(?=\s|$)/gi, ' ');
-    } else if (/(?:^|\s)(?:परसों|parso)(?:\s|$)/i.test(workingForName)) {
-      nextVisitDate = dict.offsetDateISO(2);
-      workingForName = workingForName.replace(/(?:^|\s)(?:परसों|parso)(?=\s|$)/gi, ' ');
     }
 
     // 4. Extract Symptoms
@@ -412,7 +474,8 @@
         systolic,
         diastolic,
         symptoms,
-        nextVisitDate
+        nextVisitDate,
+        bloodSugar
       },
       missingFields,
       invalidFields,
@@ -553,6 +616,9 @@
     if (record.systolic && record.diastolic) {
       parts.push(`BP ${record.systolic} बटा ${record.diastolic}`);
     }
+    if (record.bloodSugar) {
+      parts.push(`ब्लड शुगर ${record.bloodSugar} mg/dL`);
+    }
 
     if (record.symptoms && record.symptoms.length > 0) {
       const labels = record.symptoms
@@ -605,6 +671,7 @@
     isValidBP,
     isValidAge,
     extractSymptoms,
+    parseRelativeVisitDate,
     parseTranscript,
     parseFollowupVoiceCommand,
     buildReadbackText,

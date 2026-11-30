@@ -55,6 +55,34 @@ test('Maps Bhojpuri/Maithili/Hinglish local words to symptoms', () => {
   assert.ok(res.record.symptoms.includes('pregnant'));
 });
 
+test('Parses relative follow-up dates in Hindi and Hinglish', () => {
+  const today = new Date(2026, 10, 30);
+  assert.equal(parser.parseRelativeVisitDate('कल', today).date, '2026-12-01');
+  assert.equal(parser.parseRelativeVisitDate('parso', today).date, '2026-12-02');
+  assert.equal(parser.parseRelativeVisitDate('3 din baad', today).date, '2026-12-03');
+  assert.equal(parser.parseRelativeVisitDate('ek hafte baad', today).date, '2026-12-07');
+  assert.equal(parser.parseRelativeVisitDate('अगले सोमवार', today).date, '2026-12-07');
+  assert.equal(parser.parseRelativeVisitDate('agle somvar.', today).date, '2026-12-07');
+  assert.equal(parser.parseRelativeVisitDate('अगले सोमवार', new Date(2026, 11, 7)).date, '2026-12-14');
+  const parsed = parser.parseTranscript('Sunita Devi 34 saal BP 120/80 ek hafte baad.');
+  assert.equal(parsed.record.nextVisitDate, parser.parseRelativeVisitDate('ek hafte baad').date);
+});
+
+test('Extracts pregnancy, newborn danger signs, and numeric blood sugar', () => {
+  const pregnancy = parser.parseTranscript('रीता देवी 26 साल गर्भवती BP 146/94');
+  assert.ok(pregnancy.record.symptoms.includes('pregnant'));
+
+  const newborn = parser.parseTranscript('सीता देवी 30 साल नवजात को बुखार और दूध नहीं पी रहा');
+  assert.ok(newborn.record.symptoms.includes('newborn'));
+  assert.ok(newborn.record.symptoms.includes('fever'));
+  assert.ok(newborn.record.symptoms.includes('not_feeding'));
+
+  const sugar = parser.parseTranscript('Sita 32 saal BP 128/80 blood sugar one eighty mg/dl');
+  assert.equal(sugar.record.bloodSugar, 180);
+  assert.ok(sugar.record.symptoms.includes('sugar'));
+  assert.match(parser.buildReadbackText({ bloodSugar: 180, symptoms: [] }), /180 mg\/dL/);
+});
+
 test('Rejects out-of-bounds BP and Age', () => {
   const badBP = parser.parseTranscript('Ramesh 50 saal BP 320 by 190');
   assert.equal(badBP.record.systolic, null);
@@ -162,6 +190,33 @@ test('Chest pain alone is escalated to high; sample patients match the engine', 
     const r = await risk.assessPatientRisk(p);
     assert.equal(r.riskLevel, p.riskLevel, p.name);
   }
+});
+
+test('Pregnancy hypertension, newborn danger signs, and other danger signs are high risk', () => {
+  const pregnancySystolic = risk.evaluateRiskRuleBased({
+    systolic: 140,
+    diastolic: 85,
+    symptoms: ['pregnant']
+  });
+  assert.equal(pregnancySystolic.riskLevel, 'high');
+
+  const pregnancyDiastolic = risk.evaluateRiskRuleBased({
+    systolic: 135,
+    diastolic: 90,
+    pregnancy: true,
+    symptoms: []
+  });
+  assert.equal(pregnancyDiastolic.riskLevel, 'high');
+
+  assert.equal(
+    risk.evaluateRiskRuleBased({ newborn: true, symptoms: ['fever'] }).riskLevel,
+    'high'
+  );
+  assert.equal(
+    risk.evaluateRiskRuleBased({ symptoms: ['newborn', 'not_feeding'] }).riskLevel,
+    'high'
+  );
+  assert.equal(risk.evaluateRiskRuleBased({ symptoms: ['bleeding'] }).riskLevel, 'high');
 });
 
 (async () => {
