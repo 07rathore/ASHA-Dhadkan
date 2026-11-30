@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F4C5C">
+  <meta name="description" content="ASHA Awaaz: आशा कार्यकर्ताओं के लिए आवाज़-आधारित स्वास्थ्य रजिस्टर और फॉलो-अप सहायक ऐप">
+  <title>होम | आशा आवाज़ (ASHA Awaaz)</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="js/dictionary.js"></script>
+  <script defer src="js/parser.js"></script>
+  <script defer src="js/risk.js"></script>
+  <script defer src="js/speech.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header with Offline/Sync Status & ASHA Identity -->
+    <header class="app-header">
+      <div class="brand-row">
+        <button type="button" id="btn-header-home" class="brand-btn" aria-label="होम स्क्रीन पर जाएं">
+          <span class="brand-heart" aria-hidden="true">🎙️</span>
+          <span class="brand-title">आशा आवाज़</span>
+        </button>
+        <div class="status-cluster">
+          <span id="network-badge" class="status-pill status-online">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="network-badge-text">ऑनलाइन</span>
+          </span>
+          <button type="button" id="btn-sync-now" class="sync-pill" hidden>
+            सिंक करें (<span id="unsynced-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div class="header-subrow">
+        <button type="button" id="btn-asha-profile" class="chip-toggle asha-profile-pill">
+          👤 <span id="asha-profile-label">आशा पहचान जोड़ें</span>
+        </button>
+        <span id="offline-saved-banner" class="offline-saved-chip" hidden>
+          <strong id="offline-saved-num">0</strong> रिकॉर्ड सिंक बाकी
+        </span>
+        <button type="button" id="btn-toggle-offline-sim" class="chip-toggle" aria-pressed="false">
+          ऑफ़लाइन टेस्ट: बंद
+        </button>
+      </div>
+    </header>
+
+    <!-- Centralized Screen Reader Live Region -->
+    <div id="live-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+    <div id="live-alert" class="visually-hidden" aria-live="assertive" aria-atomic="true"></div>
+
+    <!-- MAIN CONTENT: 3-Screen Single Page App -->
+    <main id="main-content" class="app-main">
+
+      <!-- =========================================================
+           SCREEN 1: HOME (होम)
+           ========================================================= -->
+      <section id="screen-home" class="screen" aria-labelledby="home-heading">
+        <h1 id="home-heading" class="screen-title" tabindex="-1">बोलकर जाँच दर्ज करें</h1>
+
+        <!-- In-App Follow-up Reminder Banner -->
+        <div id="home-reminder-banner" class="reminder-banner" hidden>
+          <div class="reminder-banner-body">
+            <span class="reminder-icon" aria-hidden="true">🔔</span>
+            <div>
+              <p id="home-reminder-text" class="reminder-text"></p>
+              <div class="reminder-actions">
+                <button type="button" id="btn-view-due-from-banner" class="btn-reminder-link">
+                  फॉलो-अप देखें →
+                </button>
+                <button type="button" id="btn-enable-notifications" class="btn-reminder-link" hidden>
+                  अलर्ट अनुमति दें
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Language / Dialect Chips -->
+        <div class="lang-chips-row" role="group" aria-label="भाषा चुनें">
+          <button type="button" class="lang-chip chip-active" data-lang="hindi">हिंदी</button>
+          <button type="button" class="lang-chip" data-lang="hinglish">Hinglish</button>
+          <button type="button" class="lang-chip" data-lang="bhojpuri">भोजपुरी</button>
+          <button type="button" class="lang-chip" data-lang="maithili">मैथिली</button>
+        </div>
+
+        <!-- Voice Status Banner -->
+        <div id="home-voice-status" class="voice-feedback-box" hidden>
+          <p id="home-voice-prompt" class="voice-prompt-text"></p>
+          <p id="home-live-transcript" class="live-transcript-text"></p>
+        </div>
+
+        <!-- Huge Central Mic Button -->
+        <div class="mic-stage">
+          <button
+            type="button"
+            id="btn-main-mic"
+            class="huge-mic-btn"
+            aria-pressed="false"
+          >
+            <span class="mic-icon-wrap" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="mic-svg" aria-hidden="true">
+                <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/>
+              </svg>
+            </span>
+            <span id="mic-btn-label" class="mic-btn-label">बोलने के लिए दबाएं</span>
+          </button>
+
+          <p id="speak-example-text" class="speak-example">
+            उदाहरण: <strong>"Sunita Devi, 34 saal, BP 150/95, sir dard, 3 din baad dobara dekhna hai."</strong>
+          </p>
+        </div>
+
+        <!-- Two Big Home Navigation Buttons -->
+        <nav aria-label="मुख्य विकल्प" class="home-nav-grid">
+          <button type="button" id="btn-home-followups" class="big-nav-btn nav-followups">
+            <span class="nav-btn-icon" aria-hidden="true">📅</span>
+            <span class="nav-btn-text">फॉलो-अप बाकी</span>
+            <span id="badge-followups-due" class="nav-count-badge">0</span>
+          </button>
+
+          <button type="button" id="btn-home-patients" class="big-nav-btn nav-patients">
+            <span class="nav-btn-icon" aria-hidden="true">👥</span>
+            <span class="nav-btn-text">मरीज़</span>
+            <span id="badge-patients-total" class="nav-count-badge">0</span>
+          </button>
+        </nav>
+
+        <!-- Text Fallback + Demo Sample Voices (Works without Microphone) -->
+        <div class="fallback-panel">
+          <form id="text-fallback-form" class="text-fallback-form">
+            <label for="text-fallback-input" class="fallback-label">
+              माइक न चले तो यहाँ लिखें (हिंदी / Hinglish / भोजपुरी / मैथिली):
+            </label>
+            <div class="fallback-input-row">
+              <textarea
+                id="text-fallback-input"
+                name="transcript"
+                rows="2"
+                class="fallback-textarea"
+                placeholder="जैसे: Sunita Devi, 34 saal, BP 150/95, sir dard, 3 din baad dobara dekhna hai"
+              ></textarea>
+              <button type="submit" id="btn-text-submit" class="btn-secondary-solid">
+                जाँचें
+              </button>
+            </div>
+          </form>
+
+          <div class="demo-samples-block">
+            <p class="demo-samples-title">बिना माइक डेमो आज़माएं:</p>
+            <div class="demo-chips">
+              <button type="button" class="demo-chip" data-sample="Sunita Devi, 34 saal, BP 150/95, sir dard, 3 din baad dobara dekhna hai">
+                सुनीता देवी (BP 150/95, 3 दिन बाद)
+              </button>
+              <button type="button" class="demo-chip" data-sample="कमला देवी, 58 साल, BP 160 बटा 100, छाती में भारीपन, सांस फूल रही है">
+                कमला देवी (🔴 ज़्यादा खतरा)
+              </button>
+              <button type="button" class="demo-chip" data-sample="रीता देवी, 26 साल, गर्भवती, BP 146/94, खून आ रहा है, कल दिखाना है">
+                रीता देवी (🔴 गर्भवती इमरजेंसी)
+              </button>
+              <button type="button" class="demo-chip" data-sample="मीरा देवी, BP 150 by 95, चक्कर आ रहा है">
+                अधूरा रिकॉर्ड (उम्र बाकी)
+              </button>
+            </div>
+          </div>
+
+          <div class="phc-footer-link-row">
+            <a href="/dashboard.html" class="phc-dashboard-link">
+              🏥 PHC स्टाफ डैशबोर्ड खोलें (/dashboard) →
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 2: RECORD REVIEW & RISK RESULT (जाँच व परिणाम)
+           ========================================================= -->
+      <section id="screen-review" class="screen" aria-labelledby="review-heading" hidden>
+        <div class="screen-topbar">
+          <button type="button" id="btn-review-back" class="btn-back">
+            ← होम
+          </button>
+          <h1 id="review-heading" class="screen-title-inline" tabindex="-1">रिकॉर्ड की जाँच</h1>
+        </div>
+
+        <!-- Spoken Transcript Strip -->
+        <div class="heard-strip">
+          <span class="heard-label">सुना गया:</span>
+          <p id="review-raw-transcript" class="heard-text"></p>
+        </div>
+
+        <!-- Alert / Question Box for Missing Field, Validation Error, or Low Confidence -->
+        <div id="review-question-box" class="question-alert-box" hidden>
+          <p id="review-question-text" class="question-alert-text"></p>
+          <div class="question-actions">
+            <button type="button" id="btn-answer-field-mic" class="btn-mic-small">
+              🎤 बोलकर बताएं
+            </button>
+            <button type="button" id="btn-speak-question" class="btn-audio-small">
+              🔊 सुनें
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP A: REVIEW & CONFIRMATION VIEW -->
+        <div id="review-confirm-panel">
+          <!-- Extracted Fields Grid -->
+          <div id="review-fields-list" class="review-fields-list">
+            <!-- Name -->
+            <div id="card-field-name" class="field-card">
+              <div class="field-card-top">
+                <label for="input-name" class="field-label">मरीज़ का नाम</label>
+                <span id="badge-name-conf" class="conf-badge" hidden>संदेह — जाँचें</span>
+              </div>
+              <input
+                type="text"
+                id="input-name"
+                name="name"
+                class="field-input"
+                autocomplete="name"
+                placeholder="नाम लिखें"
+              >
+            </div>
+
+            <!-- Age + BP Row -->
+            <div class="field-row-two">
+              <div id="card-field-age" class="field-card">
+                <div class="field-card-top">
+                  <label for="input-age" class="field-label">उम्र (साल)</label>
+                  <span id="badge-age-conf" class="conf-badge" hidden>जाँचें</span>
+                </div>
+                <input
+                  type="text"
+                  id="input-age"
+                  name="age"
+                  inputmode="numeric"
+                  class="field-input field-input-num"
+                  placeholder="जैसे 34"
+                >
+              </div>
+
+              <div id="card-field-bp" class="field-card">
+                <div class="field-card-top">
+                  <label for="input-sys" class="field-label">BP (ऊपर / नीचे)</label>
+                  <span id="badge-bp-conf" class="conf-badge" hidden>जाँचें</span>
+                </div>
+                <div class="bp-inputs-row">
+                  <input
+                    type="text"
+                    id="input-sys"
+                    name="systolic"
+                    inputmode="numeric"
+                    aria-label="BP ऊपर वाला (Systolic)"
+                    class="field-input field-input-num"
+                    placeholder="ऊपर"
+                  >
+                  <span class="bp-slash" aria-hidden="true">/</span>
+                  <input
+                    type="text"
+                    id="input-dia"
+                    name="diastolic"
+                    inputmode="numeric"
+                    aria-label="BP नीचे वाला (Diastolic)"
+                    class="field-input field-input-num"
+                    placeholder="नीचे"
+                  >
+                </div>
+              </div>
+            </div>
+
+            <!-- Symptoms -->
+            <div id="card-field-symptoms" class="field-card">
+              <div class="field-card-top">
+                <span class="field-label">लक्षण (Symptoms)</span>
+                <span id="badge-sym-conf" class="conf-badge" hidden>जाँचें</span>
+              </div>
+              <div id="symptoms-tags" class="symptoms-tags"></div>
+              <details class="symptom-picker-details">
+                <summary class="symptom-picker-summary">+ लक्षण जोड़ें या हटाएं</summary>
+                <div id="symptom-quick-grid" class="symptom-quick-grid"></div>
+              </details>
+            </div>
+
+            <!-- Next Visit Date -->
+            <div id="card-field-next-visit" class="field-card">
+              <div class="field-card-top">
+                <label for="input-next-visit" class="field-label">अगली विज़िट तारीख</label>
+              </div>
+              <input
+                type="date"
+                id="input-next-visit"
+                name="nextVisitDate"
+                class="field-input"
+              >
+            </div>
+          </div>
+
+          <!-- Read-back Box -->
+          <div class="readback-box">
+            <div class="readback-header">
+              <span class="readback-title">🔊 बोलकर पुष्टि करें</span>
+              <button type="button" id="btn-replay-readback" class="btn-audio-small">
+                दोबारा सुनें
+              </button>
+            </div>
+            <p id="readback-sentence" class="readback-sentence"></p>
+          </div>
+
+          <!-- Voice Correction Bar -->
+          <div class="correction-bar">
+            <button type="button" id="btn-voice-command" class="btn-voice-cmd">
+              🎤 "हाँ", "नहीं", या सुधार बोलें (जैसे "BP 150 by 95")
+            </button>
+            <div class="correction-text-row">
+              <label for="correction-text-input" class="visually-hidden">सुधार लिखें</label>
+              <input
+                type="text"
+                id="correction-text-input"
+                class="correction-input"
+                placeholder='सुधार लिखें, जैसे "BP 150 by 95"'
+              >
+              <button type="button" id="btn-apply-correction" class="btn-apply-small">
+                बदलें
+              </button>
+            </div>
+          </div>
+
+          <!-- HUGE Confirm / Re-record Buttons -->
+          <div class="confirm-actions-grid">
+            <button type="button" id="btn-rerecord" class="btn-huge-no">
+              <span aria-hidden="true">✖</span>
+              <span>नहीं, फिर बोलें</span>
+            </button>
+            <button type="button" id="btn-confirm-record" class="btn-huge-yes">
+              <span aria-hidden="true">✔</span>
+              <span>हाँ, सही है</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP B: RISK RESULT CARD (Shown after confirmation) -->
+        <div id="review-result-panel" hidden>
+          <article id="risk-result-card" class="risk-card" aria-labelledby="risk-level-heading">
+            <div class="risk-card-top">
+              <span id="risk-icon" class="risk-icon" aria-hidden="true">🟢</span>
+              <div>
+                <p id="risk-level-badge" class="risk-level-pill"></p>
+                <h2 id="risk-level-heading" class="risk-headline"></h2>
+              </div>
+            </div>
+
+            <p id="risk-spoken-message" class="risk-main-message"></p>
+
+            <div class="risk-patient-summary">
+              <p id="risk-summary-line" class="risk-summary-line"></p>
+              <p id="risk-followup-line" class="risk-followup-line"></p>
+              <span id="risk-save-badge" class="saved-offline-pill"></span>
+            </div>
+
+            <!-- High Risk Referral Slip Action -->
+            <div id="high-risk-referral-box" class="referral-cta-box" hidden>
+              <p id="high-risk-sync-status" class="referral-note"></p>
+              <button type="button" id="btn-open-referral" class="btn-referral-slip">
+                📄 PHC भेजें / रेफरल पर्ची प्रिंट करें
+              </button>
+            </div>
+
+            <!-- Mandatory Medical Disclaimer -->
+            <p class="mandatory-disclaimer" role="note">
+              ⚠️ यह डॉक्टर की सलाह नहीं है। PHC में डॉक्टर से मिलें।
+            </p>
+          </article>
+
+          <div class="result-bottom-actions">
+            <button type="button" id="btn-result-replay" class="btn-secondary-outline">
+              🔊 फिर से सुनें
+            </button>
+            <button type="button" id="btn-result-followups" class="btn-secondary-outline">
+              📅 फॉलो-अप सूची
+            </button>
+            <button type="button" id="btn-result-home" class="btn-primary-full">
+              🏠 नया मरीज़ जोड़ें
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 3: FOLLOW-UPS & PATIENTS (फॉलो-अप और मरीज़)
+           ========================================================= -->
+      <section id="screen-followups" class="screen" aria-labelledby="followups-heading" hidden>
+        <div class="screen-topbar">
+          <button type="button" id="btn-followups-back" class="btn-back">
+            ← होम
+          </button>
+          <h1 id="followups-heading" class="screen-title-inline" tabindex="-1">फॉलो-अप और मरीज़</h1>
+        </div>
+
+        <!-- Primary Mode Switcher (Follow-ups Due vs All Patients) -->
+        <div class="tabs-bar" role="tablist" aria-label="सूची चुनें">
+          <button
+            type="button"
+            id="tab-due"
+            role="tab"
+            aria-selected="true"
+            class="tab-btn tab-active"
+          >
+            फॉलो-अप बाकी (<span id="tab-due-count">0</span>)
+          </button>
+          <button
+            type="button"
+            id="tab-all"
+            role="tab"
+            aria-selected="false"
+            class="tab-btn"
+          >
+            सभी मरीज़ (<span id="tab-all-count">0</span>)
+          </button>
+        </div>
+
+        <!-- Risk Filter Chips -->
+        <div class="filter-chips-row">
+          <button type="button" class="filter-chip chip-active" data-risk-filter="all">सभी</button>
+          <button type="button" class="filter-chip" data-risk-filter="high">🔴 ज़्यादा खतरा</button>
+          <button type="button" class="filter-chip" data-risk-filter="medium">🟡 मध्यम</button>
+          <button type="button" class="filter-chip" data-risk-filter="low">🟢 कम</button>
+        </div>
+
+        <!-- Grouped Follow-ups or All Patients List -->
+        <div id="patients-list" class="patients-grouped-wrap"></div>
+
+        <p id="patients-empty-msg" class="empty-list-msg" hidden>
+          इस सूची में अभी कोई मरीज़ नहीं है।
+        </p>
+
+        <div class="list-footer-actions">
+          <button type="button" id="btn-reset-demo" class="btn-text-link">
+            सैंपल डेटा रीसेट करें
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       ASHA IDENTITY MODAL (First Run / Profile Edit)
+       ========================================================= -->
+  <dialog id="asha-profile-dialog" class="referral-dialog" aria-labelledby="asha-dialog-title">
+    <form id="asha-profile-form" class="referral-slip-sheet">
+      <div class="slip-header">
+        <div>
+          <p class="slip-sim-tag">आशा कार्यकर्ता पहचान (ASHA Identity)</p>
+          <h2 id="asha-dialog-title" class="slip-title">अपना नाम और गाँव लिखें</h2>
+        </div>
+        <button type="button" id="btn-close-asha-dialog" class="btn-close-dialog" aria-label="बंद करें">
+          ✖
+        </button>
+      </div>
+
+      <div class="review-fields-list" style="margin-top: 12px;">
+        <div class="field-card">
+          <label for="input-asha-name" class="field-label">आशा का नाम (ASHA Name)</label>
+          <input type="text" id="input-asha-name" class="field-input" placeholder="जैसे: गीता देवी" required>
+        </div>
+        <div class="field-card">
+          <label for="input-asha-village" class="field-label">गाँव / पंचायत (Village)</label>
+          <input type="text" id="input-asha-village" class="field-input" placeholder="जैसे: तुरकौलिया, मोतिहारी" required>
+        </div>
+      </div>
+
+      <div class="slip-actions" style="margin-top: 16px;">
+        <button type="submit" class="btn-primary-full">✔ सेव करें</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================
+       NATIVE MODAL DIALOG: PRINTABLE PHC REFERRAL SLIP
+       ========================================================= -->
+  <dialog id="referral-dialog" class="referral-dialog" aria-labelledby="referral-dialog-title">
+    <div class="referral-slip-sheet">
+      <div class="slip-header">
+        <div>
+          <p id="slip-sync-tag" class="slip-sim-tag">PHC को सूचना भेजी गई ✓</p>
+          <h1 id="referral-dialog-title" class="slip-title">PHC रेफरल पर्ची (ASHA आवाज़)</h1>
+        </div>
+        <button type="button" id="btn-close-referral" class="btn-close-dialog" aria-label="पर्ची बंद करें">
+          ✖
+        </button>
+      </div>
+
+      <dl class="slip-details-grid">
+        <div class="slip-row">
+          <dt>तारीख:</dt>
+          <dd id="slip-date"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>आशा / गाँव:</dt>
+          <dd id="slip-asha"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>मरीज़ का नाम:</dt>
+          <dd id="slip-name"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>उम्र:</dt>
+          <dd id="slip-age"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>ब्लड प्रेशर (BP):</dt>
+          <dd id="slip-bp" class="slip-bp-highlight"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>लक्षण:</dt>
+          <dd id="slip-symptoms"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>खतरा स्तर:</dt>
+          <dd id="slip-risk" class="slip-risk-highlight"></dd>
+        </div>
+        <div class="slip-row">
+          <dt>रेफरल केंद्र:</dt>
+          <dd id="slip-phc">नज़दीकी प्राथमिक स्वास्थ्य केंद्र (PHC)</dd>
+        </div>
+        <div class="slip-row">
+          <dt>फॉलो-अप तारीख:</dt>
+          <dd id="slip-followup"></dd>
+        </div>
+      </dl>
+
+      <p class="slip-disclaimer">
+        यह डॉक्टर की सलाह नहीं है। PHC में डॉक्टर से मिलें। (प्रोटोटाइप स्वास्थ्य रजिस्टर)
+      </p>
+
+      <div class="slip-actions no-print">
+        <button type="button" id="btn-print-slip" class="btn-primary-full">
+          🖨️ पर्ची प्रिंट / PDF सेव करें
+        </button>
+        <form method="dialog">
+          <button value="close" class="btn-secondary-outline">बंद करें</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

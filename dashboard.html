@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PHC डैशबोर्ड | आशा आवाज़ (ASHA Awaaz)</title>
+  <script defer src="js/dictionary.js"></script>
+  <script defer src="js/dashboard.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --teal: #0f4c5c;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --green: #15803d;
+      --green-bg: #f0fdf4;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .topbar {
+      background: var(--teal);
+      color: #fff;
+      padding: 0.9rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(255,255,255,0.16);
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+    .live-pill.disconnected .live-dot { background: #f87171; }
+    .btn-top {
+      background: #fff;
+      color: var(--teal);
+      border: none;
+      border-radius: 0.45rem;
+      padding: 0.45rem 0.85rem;
+      min-height: 44px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.25rem;
+    }
+    .pin-gate {
+      max-width: 400px;
+      margin: 3rem auto;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 0.9rem;
+      padding: 1.5rem;
+      text-align: center;
+    }
+    .pin-input {
+      width: 100%;
+      font-size: 1.5rem;
+      text-align: center;
+      letter-spacing: 0.35rem;
+      padding: 0.7rem;
+      border: 2px solid var(--border);
+      border-radius: 0.5rem;
+      margin: 0.8rem 0;
+    }
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      background: var(--teal);
+      color: #fff;
+      border: none;
+      border-radius: 0.5rem;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .error-msg { color: var(--red); font-weight: 700; margin: 0.5rem 0 0; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 0.8rem;
+      padding: 1rem;
+    }
+    .kpi-label { font-size: 0.9rem; font-weight: 700; color: var(--muted); }
+    .kpi-value { font-size: 2rem; font-weight: 900; margin: 0.25rem 0 0; }
+    .kpi-card.kpi-high { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+    .kpi-card.kpi-overdue { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+    .grid-two {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .panel {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 0.8rem;
+      padding: 1rem 1.15rem;
+    }
+    .panel-title {
+      margin: 0 0 0.85rem;
+      font-size: 1.1rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .alert-banner {
+      background: var(--red);
+      color: #fff;
+      padding: 0.85rem 1rem;
+      border-radius: 0.7rem;
+      margin-bottom: 1rem;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .high-risk-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .hr-item {
+      border: 2px solid var(--red);
+      background: var(--red-bg);
+      border-radius: 0.6rem;
+      padding: 0.75rem;
+    }
+    .hr-item.flash { animation: pulseBorder 1.5s ease 2; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(185,28,28,0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(185,28,28,0); }
+    }
+    .hr-top { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 900; }
+    .hr-meta { font-size: 0.9rem; color: var(--muted); font-weight: 700; margin-top: 0.25rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--border); }
+    th { font-weight: 800; color: var(--muted); font-size: 0.85rem; }
+    .chart-wrap { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+    .legend { display: flex; flex-direction: column; gap: 0.5rem; font-weight: 700; }
+    .legend-row { display: flex; align-items: center; gap: 0.5rem; }
+    .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+    .sym-bar-row { margin-bottom: 0.55rem; }
+    .sym-bar-head { display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: 700; }
+    .sym-bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 0.2rem; }
+    .sym-bar-fill { height: 100%; background: var(--teal); border-radius: 999px; }
+    .btn-small {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 0.4rem;
+      padding: 0.3rem 0.6rem;
+      min-height: 36px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .disclaimer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-top: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span>🏥 आशा आवाज़ — PHC डैशबोर्ड</span>
+    </div>
+    <div class="topbar-actions">
+      <span id="sse-status" class="live-pill disconnected">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="sse-status-text">ऑफ़लाइन</span>
+      </span>
+      <a href="/" class="btn-top">← आशा ऐप</a>
+      <button type="button" id="btn-logout" class="btn-top" hidden>लॉक करें</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- PIN Gate -->
+    <section id="pin-section" class="pin-gate">
+      <h1>PHC स्टाफ लॉगिन</h1>
+      <p>साप्ताहिक रिपोर्ट और लाइव हाई-रिस्क अलर्ट देखने के लिए PIN दर्ज करें। (Demo PIN: <strong>1234</strong>)</p>
+      <form id="pin-form">
+        <label for="pin-input" class="visually-hidden" style="position:absolute;left:-9999px">PHC PIN</label>
+        <input type="password" id="pin-input" class="pin-input" inputmode="numeric" maxlength="12" placeholder="••••" required>
+        <button type="submit" class="btn-primary">डैशबोर्ड खोलें</button>
+        <p id="pin-error" class="error-msg" hidden></p>
+      </form>
+    </section>
+
+    <!-- Dashboard Content -->
+    <section id="dashboard-section" hidden>
+      <div id="live-alert-banner" class="alert-banner" hidden>
+        <span id="live-alert-text"></span>
+        <button type="button" id="btn-dismiss-alert" class="btn-top">ठीक है</button>
+      </div>
+
+      <!-- Weekly KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">पिछले 7 दिन की जाँच (Total Visits)</div>
+          <div id="kpi-total" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card kpi-high">
+          <div class="kpi-label">🔴 ज़्यादा खतरा (High Risk)</div>
+          <div id="kpi-high" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card kpi-overdue">
+          <div class="kpi-label">⏰ समय से बाकी फॉलो-अप (Overdue)</div>
+          <div id="kpi-overdue" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">📅 आज के फॉलो-अप (Due Today)</div>
+          <div id="kpi-today" class="kpi-value">0</div>
+        </div>
+      </div>
+
+      <!-- Charts + Live High-Risk Alerts -->
+      <div class="grid-two">
+        <div class="panel">
+          <h2 class="panel-title">🔴 लाइव हाई-रिस्क अलर्ट (Live High-Risk)</h2>
+          <ul id="high-risk-list" class="high-risk-list"></ul>
+          <p id="high-risk-empty" hidden>अभी कोई हाई-रिस्क केस नहीं है।</p>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">जोखिम वितरण (Risk Breakdown - 7 Days)</h2>
+          <div class="chart-wrap">
+            <svg id="risk-donut" width="150" height="150" viewBox="0 0 120 120" aria-label="Risk distribution chart"></svg>
+            <div id="risk-legend" class="legend"></div>
+          </div>
+          <h3 style="margin: 1.1rem 0 0.5rem; font-size: 1rem;">प्रमुख लक्षण (Top Symptoms)</h3>
+          <div id="top-symptoms-list"></div>
+        </div>
+      </div>
+
+      <!-- Overdue Followups + Per-ASHA Table -->
+      <div class="grid-two">
+        <div class="panel" style="overflow-x:auto;">
+          <h2 class="panel-title">⏰ बाकी फॉलो-अप (Overdue Follow-ups)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>मरीज़</th>
+                <th>BP</th>
+                <th>तारीख</th>
+                <th>आशा / गाँव</th>
+                <th>कार्रवाई</th>
+              </tr>
+            </thead>
+            <tbody id="overdue-tbody"></tbody>
+          </table>
+          <p id="overdue-empty" hidden>कोई बाकी फॉलो-अप नहीं है।</p>
+        </div>
+
+        <div class="panel" style="overflow-x:auto;">
+          <h2 class="panel-title">👩‍⚕️ आशा कार्यकर्ता रिपोर्ट (Per-ASHA - 7 Days)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>आशा नाम</th>
+                <th>गाँव</th>
+                <th>कुल</th>
+                <th>🔴</th>
+                <th>🟡</th>
+                <th>🟢</th>
+              </tr>
+            </thead>
+            <tbody id="asha-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <p class="disclaimer">
+        ⚠️ यह केवल ट्राइएज और पेपरवर्क सहायता प्रोटोटाइप है। यह डॉक्टर की सलाह नहीं है। PHC में डॉक्टर से मिलें।
+      </p>
+    </section>
+  </main>
+</body>
+</html>

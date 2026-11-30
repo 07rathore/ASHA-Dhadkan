@@ -1,0 +1,20 @@
+{
+  "name": "asha-dhadkan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Voice-first heart-health triage and follow-up assistant for ASHA workers (offline-first PWA)",
+  "scripts": {
+    "test": "node tests/test_logic.js",
+    "start": "node server.js",
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "express": "^4.21.0"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0"
+  }
+}
